@@ -1,26 +1,15 @@
-import {createContext, useContext, ReactNode} from 'react';
-import {createDockerDesktopClient} from '@docker/extension-api-client';
+import {type ReactElement, type ReactNode, useMemo} from 'react';
+import {type DockerDesktopClient} from '../utilities/docker';
+import {AppContext} from './appContextValue';
 
-type dockerDesktopClientType = ReturnType<typeof createDockerDesktopClient>;
-
-type AppContextValue = {
-	ddClient: dockerDesktopClientType;
+type Props = {
+	readonly ddClient: DockerDesktopClient;
+	readonly children: ReactNode;
 };
 
-const AppContext = createContext<AppContextValue | null>(null);
+// Provide the Docker Desktop client to the component tree.
+export const AppContextProvider = ({ddClient, children}: Props): ReactElement => {
+	const value = useMemo(() => ({ddClient}), [ddClient]);
 
-export const AppContextProvider = ({ddClient, children}: {readonly ddClient: dockerDesktopClientType; readonly children: ReactNode}) => {
-	// FIXME: fix this!
-	// eslint-disable-next-line react/jsx-no-constructed-context-values
-	return <AppContext.Provider value={{ddClient}}>{children}</AppContext.Provider>;
-};
-
-export const useApp = (): AppContextValue => {
-	const ctx = useContext(AppContext);
-
-	if (!ctx) {
-		throw new Error('useApp must be used within AppContextProvider');
-	}
-
-	return ctx;
+	return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 };

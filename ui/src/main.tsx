@@ -1,21 +1,26 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
+import {StrictMode} from 'react';
+import {createRoot} from 'react-dom/client';
 import CssBaseline from '@mui/material/CssBaseline';
-import {DockerMuiV6ThemeProvider} from '@docker/docker-mui-theme';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
 import {LoggingProvider} from './context/LoggingContext';
 import {App} from './components/App';
+import {DockerThemeProvider} from './theme/DockerThemeProvider';
 
-const container = document.getElementById('root');
+const queryClient = new QueryClient();
+
+const container = document.querySelector('#root');
 if (container) {
-	ReactDOM.createRoot(container).render(
-		<React.StrictMode>
+	createRoot(container).render(
+		<StrictMode>
 			{/* If you eject from MUI (which we don't recommend!), you should add the `dockerDesktopTheme` class to your root <html> element to get some minimal Docker theming. */}
-			<DockerMuiV6ThemeProvider>
+			<DockerThemeProvider>
 				<CssBaseline />
-				<LoggingProvider>
-					<App />
-				</LoggingProvider>
-			</DockerMuiV6ThemeProvider>
-		</React.StrictMode>,
+				<QueryClientProvider client={queryClient}>
+					<LoggingProvider>
+						<App />
+					</LoggingProvider>
+				</QueryClientProvider>
+			</DockerThemeProvider>
+		</StrictMode>,
 	);
 }

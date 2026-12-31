@@ -1,52 +1,32 @@
-import {createContext, useContext, useState, useMemo, ReactNode} from 'react';
+import {type ReactElement, type ReactNode, useCallback, useMemo, useState} from 'react';
+import {LoggingContext, type LoggingMessage, type LoggingSeverity} from './loggingContextValue';
 
-export type LoggingMessageType = {
-	id: number;
-	timestamp: Date;
-	severity: 'success' | 'error' | 'info';
-	message: string;
-	context: string;
+type Props = {
+	readonly children: ReactNode;
 };
 
-type LoggingContextValue = {
-	messages: LoggingMessageType[];
-	addMessage: (message: string, context: string, severity: LoggingMessageType['severity']) => void;
-	clear: () => void;
-};
+// Provide logging state and actions to the component tree.
+export const LoggingProvider = ({children}: Props): ReactElement => {
+	const [messages, setMessages] = useState<LoggingMessage[]>([]);
 
-export type addMessageType = LoggingContextValue['addMessage'];
-
-const LoggingContext = createContext<LoggingContextValue | null>(null);
-
-export const LoggingProvider = ({children}: {readonly children: ReactNode}) => {
-	const [messages, setMessages] = useState<LoggingMessageType[]>([]);
-
-	const addMessage = (message: string, context: string, severity: LoggingMessageType['severity']): void => {
-		setMessages((prev) => [
-			...prev,
+	const addMessage = useCallback((message: string, context: string, severity: LoggingSeverity): void => {
+		setMessages((previous) => [
+			...previous,
 			{
-				id: prev.length > 0 ? prev[prev.length - 1].id + 1 : 1,
+				id: (previous.at(-1)?.id ?? 0) + 1,
 				timestamp: new Date(),
 				severity,
 				message,
 				context,
 			},
 		]);
-	};
+	}, []);
 
-	const clear = (): void => setMessages([]);
+	const clear = useCallback((): void => {
+		setMessages([]);
+	}, []);
 
-	const value = useMemo(() => ({messages, addMessage, clear}), [messages]);
+	const value = useMemo(() => ({messages, addMessage, clear}), [messages, addMessage, clear]);
 
 	return <LoggingContext.Provider value={value}>{children}</LoggingContext.Provider>;
-};
-
-export const useLogger = (): LoggingContextValue => {
-	const ctx = useContext(LoggingContext);
-
-	if (!ctx) {
-		throw new Error('useLogger must be used within LoggingProvider');
-	}
-
-	return ctx;
 };

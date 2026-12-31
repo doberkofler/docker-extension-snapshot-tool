@@ -1,15 +1,18 @@
 # Build frontend
-FROM --platform=$BUILDPLATFORM node:24-alpine AS client-builder
+FROM --platform=$BUILDPLATFORM node:26-alpine AS client-builder
+RUN npm install -g pnpm@latest
 WORKDIR /build
-COPY package.json /build
-COPY ui /build/ui/
-COPY shared /build/shared/
-RUN npm i
-WORKDIR /build/ui
-RUN npm run build
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY backend/package.json backend/package.json
+COPY shared/package.json shared/package.json
+COPY ui/package.json ui/package.json
+RUN pnpm install --frozen-lockfile
+COPY ui ui
+COPY shared shared
+RUN pnpm --filter @extension/ui run build
 
 # Production image
-FROM node:24-alpine
+FROM node:26-alpine
 LABEL org.opencontainers.image.title="Snapshot Tools"
 LABEL org.opencontainers.image.description="Docker Desktop Snapshot Tools"
 LABEL org.opencontainers.image.vendor="Dieter Oberkofler"
@@ -25,7 +28,7 @@ LABEL com.docker.extension.detailed-description="\
     - Show images and allow to save to file and remove<br>"
 LABEL com.docker.extension.publisher-url="https://github.com/doberkofler/docker-extension-snapshot-tool"
 LABEL com.docker.extension.additional-urls=""
-LABEL com.docker.extension.categories=""
+LABEL com.docker.extension.categories="utility-tools"
 LABEL com.docker.extension.changelog="<ul><li>Initial release</li></ul>"
 
 # Install Docker CLI
@@ -39,15 +42,17 @@ COPY snapshot.svg /snapshot.svg
 # Setup frontend
 COPY --from=client-builder /build/ui/build /ui
 
-
 # Setup backend
+RUN npm install -g pnpm@latest
 WORKDIR /app
-COPY backend/package*.json ./
-COPY backend/src ./src
-COPY shared/package.json ./shared/
-COPY shared/src ./shared/src
-RUN npm i --only=production
-WORKDIR /app
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY backend/package.json backend/package.json
+COPY shared/package.json shared/package.json
+COPY ui/package.json ui/package.json
+COPY backend/src backend/src
+COPY shared/src shared/src
+RUN pnpm install --frozen-lockfile --prod --filter @extension/backend...
+WORKDIR /app/backend
 
 # Start server
 CMD ["node", "src/index.ts"]

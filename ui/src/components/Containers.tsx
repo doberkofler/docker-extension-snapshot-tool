@@ -1,53 +1,29 @@
-import React from 'react';
-import {Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper, Typography} from '@mui/material';
-import {Commit} from '@mui/icons-material';
-import {containerCommit, type ContainerInfoType, type ImageInfoType, type dockerDesktopClientType} from '../utilties/docker';
-import {useLogger} from '../context/LoggingContext';
-import {ActionIconButton} from './ActionIconButton';
-import {errorToString} from '../utilties/errorToString';
+import {type Dispatch, type ReactElement, type SetStateAction} from 'react';
+import {Paper, Table, TableBody, TableContainer} from '@mui/material';
+import {containerCommit, getDefaultImageName, type ContainerInfo, type DockerDesktopClient, type ImageInfo} from '../utilities/docker';
+import {useLogger} from '../context/loggingContextValue';
+import {errorToString} from '../utilities/util';
 import {showPrompt} from './showPrompt';
+import {ContainerRow} from './ContainerRow';
+import {ContainerTableHead} from './ContainerTableHead';
 
-type ContainersProps = {
-	readonly containers: ContainerInfoType[];
-	readonly images: ImageInfoType[];
-	readonly ddClient: dockerDesktopClientType;
-	readonly setOperationDialogOpen: React.Dispatch<React.SetStateAction<boolean>>;
-	readonly setOperationDialogDescription: React.Dispatch<React.SetStateAction<string>>;
+type Props = {
+	readonly containers: ContainerInfo[];
+	readonly images: ImageInfo[];
+	readonly ddClient: DockerDesktopClient;
+	readonly setOperationDialogOpen: Dispatch<SetStateAction<boolean>>;
+	readonly setOperationDialogDescription: Dispatch<SetStateAction<string>>;
 	readonly refresh: () => Promise<void>;
 };
 
-const getDefaultImageName = (imageName: string, images: ImageInfoType[]): string => {
-	const filteredNames = images
-		.filter((e) => e.Repository.startsWith(imageName))
-		.sort((a, b) => a.CreatedAt.getTime() - b.CreatedAt.getTime())
-		.map((e) => e.Repository);
-
-	//addMessage('getDefaultImageName', `imageName="${imageName}" filteredNames="${filteredNames.join(', ')}"`, 'log');
-
-	if (filteredNames.length > 0) {
-		const lastFilename = filteredNames[filteredNames.length - 1];
-		const prefix = `${imageName}-snapshot-`;
-		//const escapedPrefix = escapeRegex(prefix);
-		if (lastFilename.startsWith(prefix)) {
-			const match = new RegExp(`^${prefix}(\\d+)`).exec(lastFilename);
-			let snapshotNumber = match ? parseInt(match[1], 10) : null;
-			if (snapshotNumber !== null) {
-				snapshotNumber++;
-				return `${imageName}-snapshot-${snapshotNumber}`;
-			}
-		}
-	}
-
-	return `${imageName}-snapshot-1`;
-};
-
-export const Containers: React.FC<ContainersProps> = ({containers, images, ddClient, setOperationDialogOpen, setOperationDialogDescription, refresh}) => {
+// Containers table with snapshot commit actions.
+export const Containers = ({containers, images, ddClient, setOperationDialogOpen, setOperationDialogDescription, refresh}: Props): ReactElement => {
 	const {addMessage} = useLogger();
 
-	const handleCommit = async (container: ContainerInfoType) => {
+	const handleCommit = async (container: ContainerInfo): Promise<void> => {
 		const defaultImageName = getDefaultImageName(container.Image, images);
 		const imageName = await showPrompt({title: 'Commit container to image', label: 'Image name', defaultValue: defaultImageName});
-		if (!imageName) {
+		if (imageName === null || imageName.length === 0) {
 			return;
 		}
 
@@ -56,13 +32,11 @@ export const Containers: React.FC<ContainersProps> = ({containers, images, ddCli
 		try {
 			await containerCommit(ddClient, container.ID, imageName);
 			await refresh();
-
 			addMessage(`Container "${container.Names}" committed to image "${imageName}"`, '', 'success');
 		} catch (error) {
 			addMessage(`Failed to commit container "${container.Names}" to image "${imageName}"`, errorToString(error), 'error');
-		} finally {
-			setOperationDialogOpen(false);
 		}
+		setOperationDialogOpen(false);
 	};
 
 	return (
@@ -77,72 +51,17 @@ export const Containers: React.FC<ContainersProps> = ({containers, images, ddCli
 			}}
 		>
 			<Table stickyHeader size="small" aria-label="containers table">
-				<TableHead>
-					<TableRow sx={{backgroundColor: 'grey.100'}}>
-						<TableCell>
-							<Typography variant="subtitle2" fontWeight={600}>
-								Name
-							</Typography>
-						</TableCell>
-						<TableCell>
-							<Typography variant="subtitle2" fontWeight={600}>
-								Container ID
-							</Typography>
-						</TableCell>
-						<TableCell>
-							<Typography variant="subtitle2" fontWeight={600}>
-								Image
-							</Typography>
-						</TableCell>
-						<TableCell>
-							<Typography variant="subtitle2" fontWeight={600}>
-								Status
-							</Typography>
-						</TableCell>
-						<TableCell align="center">
-							<Typography variant="subtitle2" fontWeight={600}>
-								Actions
-							</Typography>
-						</TableCell>
-					</TableRow>
-				</TableHead>
+				<ContainerTableHead />
 				<TableBody>
-					{containers.map((c) => {
-						return (
-							<TableRow
-								key={c.ID}
-								hover
-								sx={{
-									'&:hover': {backgroundColor: 'action.hover'},
-								}}
-							>
-								<TableCell>{c.Names}</TableCell>
-								<TableCell sx={{fontFamily: 'monospace'}}>{c.ID}</TableCell>
-								<TableCell>{c.Image}</TableCell>
-								<TableCell>
-									<Typography
-										variant="body2"
-										sx={{
-											color: c.Status?.includes('Up') ? 'success.main' : 'error.main',
-											fontWeight: 500,
-										}}
-									>
-										{c.Status}
-									</Typography>
-								</TableCell>
-								<TableCell align="center">
-									<ActionIconButton
-										title="Commit"
-										size="small"
-										icon={<Commit fontSize="small" />}
-										onClick={() => {
-											void handleCommit(c);
-										}}
-									/>
-								</TableCell>
-							</TableRow>
-						);
-					})}
+					{containers.map((container) => (
+						<ContainerRow
+							key={container.ID}
+							container={container}
+							onCommit={(selected): void => {
+								void handleCommit(selected);
+							}}
+						/>
+					))}
 				</TableBody>
 			</Table>
 		</TableContainer>

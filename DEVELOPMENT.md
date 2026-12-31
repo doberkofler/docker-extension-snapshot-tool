@@ -1,5 +1,28 @@
 # Development
 
+## Prerequisites
+
+- Node.js 26 or newer
+- The latest stable pnpm release
+- Docker Desktop with the `docker extension` CLI available
+
+## Checks
+
+```shell
+pnpm install
+pnpm typecheck
+pnpm lint
+pnpm knip
+pnpm format:check
+pnpm build
+pnpm test:coverage
+pnpm verify
+```
+
+`pnpm verify` runs the complete local verification pipeline: TypeScript type checking, Oxlint with type-aware rules, Knip, Oxfmt, the UI production build, and Vitest with coverage thresholds.
+
+Use `pnpm format` to format supported files with Oxfmt.
+
 ## Local development
 
 You can use `docker` to build, install and push your extension. Also, we provide an opinionated [Makefile](Makefile) that could be convenient for you. There isn't a strong preference of using one over the other, so just use the one you're most comfortable with.
@@ -15,12 +38,11 @@ To preview the extension in Docker Desktop, open Docker Dashboard once the insta
 ### Frontend development
 
 During the development of the frontend part, it's helpful to use hot reloading to test your changes without rebuilding your entire extension. To do this, you can configure Docker Desktop to load your UI from a development server.
-Assuming your app runs on the default port, start your UI app and then run:
+Start the UI development server from the repository root:
 
 ```shell
-cd ui
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 This starts a development server that listens on port `3000`.
@@ -43,23 +65,23 @@ Each subsequent click on the extension tab will also open Chrome Dev Tools. To s
 docker extension dev reset doberkofler/snapshottools:latest
 ```
 
-### Backend development (optional)
+### Backend development
 
-This example defines an API in Go that is deployed as a backend container when the extension is installed. This backend could be implemented in any language, as it runs inside a container. The extension frameworks provides connectivity from the extension UI to a socket that the backend has to connect to on the server side.
+The backend is an Express server written in TypeScript and executed directly by Node.js 26 from the container. It listens on the Docker Desktop extension socket `/run/guest-services/backend.sock` and exposes the Docker CLI operations used by the UI.
 
-Note that an extension doesn't necessarily need a backend container, but in this example we include one for teaching purposes.
-
-Whenever you make changes in the [backend](./backend) source code, you will need to compile them and re-deploy a new version of your backend container.
-Use the `docker extension update` command to remove and re-install the extension automatically:
+Whenever you make changes in the [backend](./backend) source code, rebuild and re-install the extension:
 
 ```shell
-docker extension update dieteroberkofler/snapshottools:latest
+make update-extension
 ```
 
 > If you want to automate this command, use the `-f` or `--force` flag to accept the warning message.
 
 > Extension containers are hidden from the Docker Dashboard by default. You can change this in Settings > Extensions > Show Docker Extensions system containers.
 
+### Docker Desktop theming
+
+The UI uses React 19 and MUI 9. The former `@docker/docker-mui-theme` package only supports React 18 and MUI 6, so `ui/src/theme/DockerThemeProvider.tsx` provides the equivalent Docker Desktop theming using the host-injected `window.__ddMuiV6Themes` options and MUI's `ThemeProvider`.
 
 ### Clean up
 

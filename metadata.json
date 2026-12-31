@@ -12,5 +12,6 @@
 			"src": "index.html",
 			"root": "ui"
 		}
-	}
+	},
+	"hostArchitectures": ["amd64", "arm64"]
 }

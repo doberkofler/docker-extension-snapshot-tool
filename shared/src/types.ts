@@ -1,9 +1,9 @@
 import {z} from 'zod';
 
-export const dateFromStringSchema = z.string().transform((val, ctx) => {
-	const d = new Date(val);
+export const dateFromStringSchema = z.string().transform((val, ctx): Date => {
+	const date = new Date(val);
 
-	if (isNaN(d.getTime())) {
+	if (Number.isNaN(date.getTime())) {
 		ctx.addIssue({
 			code: 'custom',
 			message: 'Invalid date string',
@@ -12,5 +12,5 @@ export const dateFromStringSchema = z.string().transform((val, ctx) => {
 		return z.NEVER;
 	}
 
-	return d;
+	return date;
 });

@@ -1,1 +1,9 @@
-ui/node_modules
+**/node_modules
+**/dist
+**/build
+**/coverage
+.git
+.github
+.DS_Store
+*.log
+ui/build

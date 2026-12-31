@@ -1,41 +1,17 @@
-import * as React from 'react';
-import {Tabs, Tab, Box} from '@mui/material';
-import UploadIcon from '@mui/icons-material/Upload';
-import RefreshIcon from '@mui/icons-material/Refresh';
+import {type ReactElement, type SyntheticEvent, useEffect, useState} from 'react';
+import {Box} from '@mui/material';
 import {createDockerDesktopClient} from '@docker/extension-api-client';
 import {useDockerData} from '../hooks/useDockerData';
-import {useLogger, type addMessageType} from '../context/LoggingContext';
+import {type AddMessage, useLogger} from '../context/loggingContextValue';
 import {Containers} from './Containers';
 import {Images} from './Images';
 import {AppContextProvider} from '../context/AppContext';
-import {ActionIconButton} from './ActionIconButton';
+import {AppToolbar} from './AppToolbar';
 import {Logging} from './Logging';
 import {OperationDialog} from './OperationDialog';
-
-interface TabPanelProps {
-	readonly children?: React.ReactNode;
-	readonly index: number;
-	readonly value: number;
-}
+import {TabPanel} from './TabPanel';
 
 const ddClient = createDockerDesktopClient();
-
-const CustomTabPanel = (props: TabPanelProps) => {
-	const {children, value, index, ...other} = props;
-
-	return (
-		<div role="tabpanel" hidden={value !== index} id={`tabpanel-${index}`} aria-labelledby={`tab-${index}`} {...other}>
-			{value === index && <Box sx={{p: 1}}>{children}</Box>}
-		</div>
-	);
-};
-
-const a11yProps = (index: number) => {
-	return {
-		id: `tab-${index}`,
-		'aria-controls': `tabpanel-${index}`,
-	};
-};
 
 const openDialog = async (): Promise<string | null> => {
 	const result = await ddClient.desktopUI.dialog.showOpenDialog({
@@ -47,10 +23,10 @@ const openDialog = async (): Promise<string | null> => {
 		return null;
 	}
 
-	return result.filePaths[0];
+	return result.filePaths[0] ?? null;
 };
 
-const imageLoad = async (filePath: string, addMessage: addMessageType) => {
+const imageLoad = async (filePath: string, addMessage: AddMessage): Promise<void> => {
 	const loadResult = await ddClient.docker.cli.exec('load', ['-i', filePath]);
 
 	if (loadResult.stderr) {
@@ -58,26 +34,27 @@ const imageLoad = async (filePath: string, addMessage: addMessageType) => {
 		return;
 	}
 
-	// Parse loaded image name from stdout
 	// Output format: "Loaded image: imagename:tag"
-	const match = /Loaded image: (.+)/.exec(loadResult.stdout);
-	const imageName = match ? match[1] : 'unknown';
+	const match = /Loaded image: (?<name>.+)/u.exec(loadResult.stdout);
+	const imageName = match?.groups?.['name'] ?? 'unknown';
 	addMessage(`Image "${imageName}" loaded from file "${filePath}"`, '', 'success');
 };
 
-export const App = () => {
-	const [operationDialogOpen, setOperationDialogOpen] = React.useState(false);
-	const [operationDialogDescription, setOperationDialogDescription] = React.useState('');
+// Root application component.
+export const App = (): ReactElement => {
+	const [operationDialogOpen, setOperationDialogOpen] = useState(false);
+	const [operationDialogDescription, setOperationDialogDescription] = useState('');
 	const {addMessage} = useLogger();
-	const [value, setValue] = React.useState(0);
-	const handleChange = (event: React.SyntheticEvent, newValue: number) => {
-		setValue(newValue);
-	};
+	const [value, setValue] = useState(0);
 	const {containers, images, loadDockerData} = useDockerData(ddClient);
 
-	const handleLoadImage = async () => {
+	const handleChange = (_event: SyntheticEvent, newValue: number): void => {
+		setValue(newValue);
+	};
+
+	const handleLoadImage = async (): Promise<void> => {
 		const filePath = await openDialog();
-		if (filePath) {
+		if (filePath !== null) {
 			setOperationDialogDescription(`Load image from file "${filePath}"`);
 			setOperationDialogOpen(true);
 			await imageLoad(filePath, addMessage);
@@ -86,19 +63,16 @@ export const App = () => {
 		}
 	};
 
-	// Add to component
-	React.useEffect(() => {
-		if (!operationDialogOpen) {
-			return;
-		}
-
-		const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-			e.preventDefault();
+	useEffect(() => {
+		const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
+			event.preventDefault();
 		};
 
-		window.addEventListener('beforeunload', handleBeforeUnload);
+		if (operationDialogOpen) {
+			window.addEventListener('beforeunload', handleBeforeUnload);
+		}
 
-		return () => {
+		return (): void => {
 			window.removeEventListener('beforeunload', handleBeforeUnload);
 		};
 	}, [operationDialogOpen]);
@@ -106,34 +80,17 @@ export const App = () => {
 	return (
 		<AppContextProvider ddClient={ddClient}>
 			<Box sx={{width: '100%'}}>
-				<Box sx={{borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', justifyContent: 'space-between'}}>
-					<Tabs value={value} onChange={handleChange} aria-label="basic tabs example">
-						<Tab label="Container" {...a11yProps(0)} />
-						<Tab label="Images" {...a11yProps(1)} />
-						<Tab label="Logging" {...a11yProps(2)} />
-					</Tabs>
-					<Box sx={{ml: 2}}>
-						<ActionIconButton
-							title="Load image"
-							size="medium"
-							icon={<UploadIcon />}
-							aria-label="load"
-							onClick={() => {
-								void handleLoadImage();
-							}}
-						/>
-						<ActionIconButton
-							title="Refresh"
-							size="medium"
-							icon={<RefreshIcon />}
-							aria-label="refresh"
-							onClick={() => {
-								void loadDockerData();
-							}}
-						/>
-					</Box>
-				</Box>
-				<CustomTabPanel value={value} index={0}>
+				<AppToolbar
+					value={value}
+					onChange={handleChange}
+					onLoadImage={(): void => {
+						void handleLoadImage();
+					}}
+					onRefresh={(): void => {
+						void loadDockerData();
+					}}
+				/>
+				<TabPanel value={value} index={0}>
 					<Containers
 						containers={containers}
 						images={images}
@@ -142,8 +99,8 @@ export const App = () => {
 						setOperationDialogDescription={setOperationDialogDescription}
 						refresh={loadDockerData}
 					/>
-				</CustomTabPanel>
-				<CustomTabPanel value={value} index={1}>
+				</TabPanel>
+				<TabPanel value={value} index={1}>
 					<Images
 						images={images}
 						ddClient={ddClient}
@@ -151,10 +108,10 @@ export const App = () => {
 						setOperationDialogDescription={setOperationDialogDescription}
 						refresh={loadDockerData}
 					/>
-				</CustomTabPanel>
-				<CustomTabPanel value={value} index={2}>
+				</TabPanel>
+				<TabPanel value={value} index={2}>
 					<Logging />
-				</CustomTabPanel>
+				</TabPanel>
 			</Box>
 			<OperationDialog isOpen={operationDialogOpen} description={operationDialogDescription} />
 		</AppContextProvider>

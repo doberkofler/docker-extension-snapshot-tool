@@ -1,9 +1,12 @@
 {
 	"name": "@extension/shared",
 	"version": "1.0.0",
+	"private": true,
 	"type": "module",
-	"main": "./src/index.ts",
+	"exports": {
+		"./src/types.ts": "./src/types.ts"
+	},
 	"dependencies": {
-		"zod": "4.1.12"
+		"zod": "catalog:"
 	}
 }
